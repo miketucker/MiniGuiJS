@@ -6,6 +6,8 @@
 
 ![version](https://img.shields.io/badge/version-1.0.0-111) ![size](https://img.shields.io/badge/dependencies-none-111) ![types](https://img.shields.io/badge/types-included-111)
 
+<img src="docs/demo.gif" alt="The MiniGuiJS example: a ring of dots whose radius, size and spin are swung by LFOs, with the bands and dots drawn on each slider" width="800">
+
 </div>
 
 MiniGuiJS gives a sketch or simulation a quiet, translucent panel of controls. You can bind it straight to an object, as you would with dat.GUI, or describe controls by key and react to changes. Any slider can be set swinging on its own with a built-in LFO, and the swing is drawn on the slider itself.

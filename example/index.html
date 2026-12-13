@@ -30,7 +30,7 @@
 			shuffle: function(){ params.seed = Math.floor(Math.random() * 1000); }
 		};
 
-		var gui = new MiniGui({ title: "Ring", remember: "minigui-example", collapsed: window.innerWidth < 600 });
+		var gui = new MiniGui({ title: "Ring", remember: "minigui-example-2", collapsed: window.innerWidth < 600 });
 		gui.add(params, "count", 3, 120, 1).name("Count");
 		gui.add(params, "radius", 20, 400, 1).name("Radius");
 		gui.add(params, "size", 1, 30, 0.5).name("Size");
@@ -44,13 +44,23 @@
 		var more = gui.addFolder("More", { closed: true });
 		more.add(params, "seed").name("Seed").step(1).listen();
 		more.add(params, "shuffle").name("Shuffle seed");
+		// The demo starts with a few LFOs swinging; Defaults brings them back.
+		function startLfos() {
+			var lfo = function(key){ return gui.controls.find(function(c){ return c.key === key; }).api.lfo; };
+			Object.assign(lfo("radius"), { shape: "sine", rate: 0.4, depth: 0.35 });
+			Object.assign(lfo("size"), { shape: "triangle", rate: 0.9, depth: 0.3 });
+			Object.assign(lfo("spin"), { shape: "noise", rate: 0.5, depth: 0.6 });
+		}
+		// Visitors who changed something keep their own settings.
+		if (!gui.restored) startLfos();
+
 		var paused = false;
 		var pause = gui.tool({ icon: "pause", label: "Pause", onClick: function(tool){
 			paused = !paused;
 			gui.lfoPaused = paused;
 			tool.setIcon(paused ? "play" : "pause", paused ? "Play" : "Pause").setPressed(paused);
 		} });
-		gui.action({ label: "Defaults", onClick: function(){ gui.reset(); } });
+		gui.action({ label: "Defaults", onClick: function(){ gui.reset(); startLfos(); } });
 		gui.action({ label: "Copy settings", onClick: function(){ navigator.clipboard.writeText(JSON.stringify(gui.save())); } });
 		gui.hint("H", "Press H to hide the panel");
 

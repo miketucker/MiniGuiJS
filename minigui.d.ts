@@ -11,6 +11,8 @@ declare class MiniGui implements MiniGui.Container {
   /** Current value of every control, by key (an LFO's swing is not included). */
   values: Record<string, unknown>;
   collapsed: boolean;
+  /** True when values were brought back from options.remember. */
+  restored: boolean;
   /** While true, LFO clocks stand still. */
   lfoPaused: boolean;
 

@@ -494,6 +494,8 @@
 		if (options.remember) {
 			try { this.stored = JSON.parse(localStorage.getItem(options.remember) || "null"); } catch (error) { this.stored = null; }
 		}
+		/** True when values were brought back from options.remember. */
+		this.restored = !!this.stored;
 
 		var panel = this.element = element("form", "minigui");
 		panel.autocomplete = "off";
@@ -920,7 +922,7 @@
 				function(v){ return v; }, function(v){ return Math.round(v * 100) / 100; },
 				function(v){ return Math.round(v * 100) + "%"; });
 
-			lfo.sync = function(){
+			lfo.sync = function(quiet){
 				shapeButtons.forEach(function(choice, i){ choice.setAttribute("aria-checked", String(WAVES[i][0] === lfo.shape)); });
 				showRate();
 				showDepth();
@@ -934,7 +936,7 @@
 					control.write(gui.values[control.key]);
 					gui.emit(control, gui.values[control.key], { live: false });
 				}
-				if (gui.options.remember) {
+				if (gui.options.remember && !quiet) {
 					try { localStorage.setItem(gui.options.remember, JSON.stringify(gui.save())); } catch (error) { /* ignore */ }
 				}
 			};
@@ -969,7 +971,7 @@
 				lfo.rate = control.pendingLfo.rate;
 				lfo.depth = control.pendingLfo.depth;
 			}
-			lfo.sync();
+			lfo.sync(true);
 		}
 	});
 

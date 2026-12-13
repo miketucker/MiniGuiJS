@@ -157,6 +157,7 @@ controller.lfo.shape = "sine";  controller.lfo.rate = 0.5;  controller.lfo.depth
 | `reset()` | Starting values back, LFOs off. |
 | `save()`, `load(state)` | Values and LFO settings as plain JSON. |
 | `forget()` | Clear what `remember` stored. |
+| `restored` | True when `remember` brought back saved settings, so a page can set its own defaults only for first visits. |
 | `tool({ icon, label, onClick })` | An icon button in the header. Icons: `pause`, `play`, `save`, `print`, `reset`, `wave`, or your own SVG. |
 | `action({ label, primary, onClick })` | A text button in the footer. |
 | `hint(key, title)` | A keyboard hint in the footer. |

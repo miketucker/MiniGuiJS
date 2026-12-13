@@ -8,7 +8,7 @@
 
 **[Live demo](https://miketucker.github.io/MiniGuiJS/)**
 
-<img src="docs/demo.gif" alt="The MiniGuiJS example: a ring of dots whose radius, size and spin are swung by LFOs, with the bands and dots drawn on each slider" width="800">
+<img src="docs/demo.gif" alt="The MiniGuiJS example: a spirograph drawn by evenly spaced dots with fading trails, while LFOs swing its pen, size, spin and colour shift; each swing is drawn on its slider as a white pill" width="800">
 
 </div>
 

@@ -946,6 +946,50 @@
 				lfo.depth = LFO_DEFAULTS.depth;
 				lfo.sync();
 			};
+			// The pill: drag its middle to move the value it swings around, or an end to change the depth.
+			var band = slot.querySelector(".minigui__band");
+			var EDGE = 5;
+			var nearEdge = function(event){
+				var r = band.getBoundingClientRect();
+				return r.width > EDGE * 3 && (event.clientX - r.left < EDGE || r.right - event.clientX < EDGE);
+			};
+			band.addEventListener("pointermove", function(event){
+				if (!band.classList.contains("minigui__band--dragging")) band.classList.toggle("minigui__band--edge", nearEdge(event));
+			});
+			band.addEventListener("pointerdown", function(event){
+				event.preventDefault();
+				event.stopPropagation();
+				band.setPointerCapture(event.pointerId);
+				var track = slot.getBoundingClientRect();
+				var perPixel = (spec.max - spec.min) / Math.max(1, track.width - 9);
+				var resizing = nearEdge(event);
+				var startX = event.clientX;
+				var startValue = gui.values[control.key];
+				band.classList.add("minigui__band--dragging");
+				var move = function(e){
+					if (resizing) {
+						var at = spec.min + (e.clientX - track.left - 4.5) * perPixel;
+						lfo.depth = clamp(Math.abs(at - gui.values[control.key]) * 2 / (spec.max - spec.min), 0.01, 1);
+						lfo.sync();
+						return;
+					}
+					var value = clamp(startValue + (e.clientX - startX) * perPixel, spec.min, spec.max);
+					if (spec.step) value = Number((Math.round((value - spec.min) / spec.step) * spec.step + spec.min).toFixed(decimals(spec.step)));
+					if (value !== gui.values[control.key]) gui.commit(control, value);
+				};
+				var up = function(){
+					band.removeEventListener("pointermove", move);
+					band.removeEventListener("pointerup", up);
+					band.removeEventListener("pointercancel", up);
+					band.classList.remove("minigui__band--dragging");
+					if (!resizing) gui.finish(control);
+				};
+				band.addEventListener("pointermove", move);
+				band.addEventListener("pointerup", up);
+				band.addEventListener("pointercancel", up);
+			});
+			band.addEventListener("click", function(event){ event.preventDefault(); });
+
 			control.runLfo = function(time){
 				if (lfo.shape === "off" || lfo.depth <= 0) return;
 				var base = gui.values[control.key];

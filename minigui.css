@@ -3,6 +3,7 @@
  *   --mg-ink    text, lines and thumbs           (default #e8e8e2)
  *   --mg-panel  panel background                 (default translucent black)
  *   --mg-bg     fill behind the LFO dot           (default #111)
+ *   --mg-lfo-stroke  the LFO range pill             (default #fff)
  *   --mg-width  panel width                       (default 264px)
  *   --mg-font   font                              (default the system monospace)
  */
@@ -293,24 +294,35 @@
 .minigui__slot { position: relative; display: flex; align-items: center; }
 /* The thumb travels 9px less than the track, so positions map onto that span. */
 .minigui__band, .minigui__dot { position: absolute; top: 50%; pointer-events: none; opacity: 0; transition: opacity .2s; }
+/* The pill reaches 5px past each end of the swing, so the dot (6px across) always sits inside its
+   outline, and its solid white fill hides the slider's line beneath. The dot is dark on it. */
 .minigui__band {
-	left: calc(4.5px + var(--band-from, 0) * (100% - 9px));
-	width: calc((var(--band-to, 0) - var(--band-from, 0)) * (100% - 9px));
-	height: 5px;
-	margin-top: -2.5px;
-	border-radius: 3px;
-	background: color-mix(in srgb, var(--ink) 18%, transparent);
+	left: calc(4.5px - 5px + var(--band-from, 0) * (100% - 9px));
+	width: calc(10px + (var(--band-to, 0) - var(--band-from, 0)) * (100% - 9px));
+	height: 10px;
+	margin-top: -5px;
+	border: 1px solid var(--mg-lfo-stroke, #fff);
+	border-radius: 5px;
+	background: var(--mg-lfo-stroke, #fff);
 }
 .minigui__dot {
 	left: calc(4.5px + var(--now, 0) * (100% - 9px));
-	width: 7px;
-	height: 7px;
-	margin: -4.5px 0 0 -4.5px;
-	border: 1px solid var(--ink);
+	width: 6px;
+	height: 6px;
+	margin: -3px 0 0 -3px;
+	border: 0;
 	border-radius: 50%;
 	background: var(--mg-bg, #111);
 }
 .minigui__row--lfo .minigui__band, .minigui__row--lfo .minigui__dot { opacity: 1; }
+/* While an LFO runs, the pill stands in for the thumb: drag it to move the centre, or its ends to change the depth. */
+.minigui__row--lfo input[type="range"]::-webkit-slider-thumb { opacity: 0; }
+.minigui__row--lfo input[type="range"]::-moz-range-thumb { opacity: 0; }
+.minigui__row--lfo .minigui__band { z-index: 1; pointer-events: auto; cursor: grab; touch-action: none; }
+.minigui__row--lfo .minigui__band::before { content: ""; position: absolute; inset: -4px -2px; }
+.minigui__band.minigui__band--edge { cursor: ew-resize; }
+.minigui__band.minigui__band--dragging { cursor: grabbing; opacity: .85 !important; }
+.minigui__row--lfo .minigui__dot { z-index: 2; }
 
 /* Footer */
 .minigui__footer {

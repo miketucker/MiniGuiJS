@@ -3,17 +3,19 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>MiniGuiJS example</title>
+	<title>MiniGuiJS: spirograph</title>
 	<link rel="stylesheet" href="../minigui.css">
 	<style>
-		html, body { margin: 0; height: 100%; background: #0d0e10; }
+		html, body { margin: 0; height: 100%; overflow: hidden; background: #07080b; }
 		canvas { display: block; width: 100%; height: 100%; }
+		.minigui { --mg-bg: #0b0c0f; }
 		.credit {
 			position: fixed; left: 20px; bottom: 18px;
 			font: 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em;
 			color: rgba(232, 232, 226, .45); text-decoration: none;
 		}
 		.credit:hover { color: #e8e8e2; }
+		.missing { position: fixed; inset: 0; display: grid; place-items: center; color: #e8e8e2; font: 13px ui-monospace, monospace; }
 	</style>
 </head>
 <body>
@@ -21,89 +23,392 @@
 	<a class="credit" href="https://github.com/miketucker/MiniGuiJS">MiniGuiJS on GitHub</a>
 	<script src="../minigui.js"></script>
 	<script>
-		// A ring of dots, every setting on the panel. Open a slider's wave button to give it an LFO.
+		/*
+		 * A spirograph drawn by dots spaced evenly along the curve. Each dot leaves a trail that
+		 * burns in and fades with the half-life set under Trails. Every slider can swing on an LFO.
+		 */
 		var params = {
-			count: 24, radius: 180, size: 6, spin: 0.2,
-			color: "#7cf0c5", background: [13, 14, 16],
-			shape: "circle", trails: false, label: "MiniGuiJS",
-			seed: 1,
-			shuffle: function(){ params.seed = Math.floor(Math.random() * 1000); }
+			// Spirograph
+			type: "inside", ring: 72, gear: 28, pen: 0.8, size: 280, spin: 4,
+			// Dots
+			count: 90, spread: 1, dot: 2.5, speed: 160,
+			// Colour
+			ramp: "aurora", colorA: "#ff3d6e", colorB: "#3fa7ff", by: "dot", repeat: 1, shift: 0.03,
+			// Trails
+			fade: 6, intensity: 0.35, blend: "glow", ground: "#07080b"
 		};
 
-		var gui = new MiniGui({ title: "Ring", remember: "minigui-example-2", collapsed: window.innerWidth < 600 });
-		gui.add(params, "count", 3, 120, 1).name("Count");
-		gui.add(params, "radius", 20, 400, 1).name("Radius");
-		gui.add(params, "size", 1, 30, 0.5).name("Size");
-		gui.add(params, "spin", -2, 2, 0.01).name("Spin");
-		gui.add(params, "shape", ["circle", "square", "line"]).name("Shape");
-		var look = gui.addFolder("Look");
-		look.addColor(params, "color").name("Colour");
-		look.addColor(params, "background").name("Ground");
-		look.add(params, "trails").name("Trails");
-		look.add(params, "label").name("Label");
-		var more = gui.addFolder("More", { closed: true });
-		more.add(params, "seed").name("Seed").step(1).listen();
-		more.add(params, "shuffle").name("Shuffle seed");
+		var RAMPS = {
+			aurora: ["#7cf0c5", "#3fa7ff", "#a35cff"],
+			sunset: ["#ff3d6e", "#ff9a3d", "#ffe066"],
+			ocean: ["#1b3a8f", "#1f7bd8", "#7ef5ff"],
+			ember: ["#5a0f0f", "#e0401f", "#ffd27a"],
+			neon: ["#ff2bd6", "#7b2bff", "#2bfff1"],
+			spectrum: null,
+			custom: null
+		};
+		var FADE_HOLD = 20; // at the top of the Fade slider, trails never fade
+
+		// Panel
+		var gui = new MiniGui({ title: "Spirograph", remember: "minigui-spiro", collapsed: window.innerWidth < 600 });
+		gui.add(params, "type", { Inside: "inside", Outside: "outside" }).name("Gear");
+		gui.add(params, "ring", 12, 144, 1).name("Ring");
+		gui.add(params, "gear", 3, 96, 1).name("Teeth");
+		gui.add(params, "pen", 0, 1.6, 0.01).name("Pen");
+		gui.add(params, "size", 60, 460, 1).name("Size");
+		gui.add(params, "spin", -40, 40, 0.5).name("Spin");
+
+		var dots = gui.addFolder("Dots");
+		dots.add(params, "count", 1, 300, 1).name("Count");
+		dots.add(params, "spread", 0.02, 1, 0.01).name("Spread");
+		dots.add(params, "dot", 0.5, 12, 0.1).name("Size");
+		dots.add(params, "speed", 0, 800, 1).name("Speed");
+
+		var colour = gui.addFolder("Colour");
+		var rampControl = colour.add(params, "ramp", {
+			Aurora: "aurora", Sunset: "sunset", Ocean: "ocean", Ember: "ember",
+			Neon: "neon", Spectrum: "spectrum", Custom: "custom"
+		}).name("Ramp");
+		var colorA = colour.addColor(params, "colorA").name("From");
+		var colorB = colour.addColor(params, "colorB").name("To");
+		colour.add(params, "by", { Dot: "dot", Path: "path", Time: "time" }).name("By");
+		colour.add(params, "repeat", 0.25, 8, 0.05).name("Repeat");
+		colour.add(params, "shift", -0.5, 0.5, 0.005).name("Shift");
+		function customColours() {
+			colorA.disable(params.ramp !== "custom");
+			colorB.disable(params.ramp !== "custom");
+		}
+		rampControl.onChange(customColours);
+		customColours();
+
+		var trails = gui.addFolder("Trails");
+		trails.range({ key: "fade", label: "Fade", object: params, property: "fade", min: 0.1, max: FADE_HOLD, step: 0.1,
+			format: function(v){ return v >= FADE_HOLD ? "hold" : v.toFixed(1) + "s"; } });
+		trails.add(params, "intensity", 0.02, 1, 0.01).name("Intensity");
+		trails.add(params, "blend", { Glow: "glow", Paint: "paint" }).name("Blend");
+		trails.addColor(params, "ground").name("Ground");
+
 		// The demo starts with a few LFOs swinging; Defaults brings them back.
 		function startLfos() {
 			var lfo = function(key){ return gui.controls.find(function(c){ return c.key === key; }).api.lfo; };
-			Object.assign(lfo("radius"), { shape: "sine", rate: 0.4, depth: 0.35 });
-			Object.assign(lfo("size"), { shape: "triangle", rate: 0.9, depth: 0.3 });
-			Object.assign(lfo("spin"), { shape: "noise", rate: 0.5, depth: 0.6 });
+			Object.assign(lfo("pen"), { shape: "sine", rate: 0.05, depth: 0.25 });
+			Object.assign(lfo("size"), { shape: "triangle", rate: 0.08, depth: 0.12 });
+			Object.assign(lfo("spin"), { shape: "noise", rate: 0.15, depth: 0.5 });
+			Object.assign(lfo("shift"), { shape: "sine", rate: 0.03, depth: 0.2 });
 		}
 		// Visitors who changed something keep their own settings.
 		if (!gui.restored) startLfos();
 
 		var paused = false;
-		var pause = gui.tool({ icon: "pause", label: "Pause", onClick: function(tool){
+		gui.tool({ icon: "pause", label: "Pause", onClick: function(tool){
 			paused = !paused;
 			gui.lfoPaused = paused;
 			tool.setIcon(paused ? "play" : "pause", paused ? "Play" : "Pause").setPressed(paused);
 		} });
-		gui.action({ label: "Defaults", onClick: function(){ gui.reset(); startLfos(); } });
-		gui.action({ label: "Copy settings", onClick: function(){ navigator.clipboard.writeText(JSON.stringify(gui.save())); } });
+		gui.tool({ icon: "save", label: "Save PNG", onClick: savePng });
+		gui.action({ label: "Clear", onClick: function(){ clearTrails(); } });
+		gui.action({ label: "Shuffle", tip: "A random spirograph", onClick: shuffle });
+		gui.action({ label: "Defaults", onClick: function(){ gui.reset(); startLfos(); customColours(); clearTrails(); } });
 		gui.hint("H", "Press H to hide the panel");
 
+		function shuffle() {
+			var pick = function(list){ return list[Math.floor(Math.random() * list.length)]; };
+			var ring = 30 + Math.floor(Math.random() * 100);
+			gui.set("type", Math.random() < 0.75 ? "inside" : "outside");
+			gui.set("ring", ring);
+			gui.set("gear", 5 + Math.floor(Math.random() * (ring - 8)));
+			gui.set("pen", Math.round((0.3 + Math.random() * 1.1) * 100) / 100);
+			gui.set("count", pick([24, 60, 90, 150, 240]));
+			gui.set("ramp", pick(["aurora", "sunset", "ocean", "ember", "neon", "spectrum"]));
+			gui.set("by", pick(["dot", "path", "time"]));
+			gui.set("repeat", pick([1, 1, 2, 3]));
+		}
+
+		// Curve: a spirograph traced by a pen on a gear rolling inside (or outside) a ring,
+		// resampled so equal steps along the table are equal distances along the curve.
+		function gcd(a, b) { while (b) { var t = b; b = a % b; a = t; } return a; }
+		var curve = { key: "", points: null, count: 0, length: 0 };
+		function buildCurve() {
+			var R = Math.round(params.ring);
+			var r = Math.round(params.gear);
+			var outside = params.type === "outside";
+			if (!outside && r >= R) r = R - 1;
+			var pen = params.pen;
+			var key = [R, r, pen.toFixed(4), outside].join();
+			if (key === curve.key) return;
+			curve.key = key;
+			var loops = r / gcd(R, r);
+			var A = outside ? R + r : R - r;
+			var k = A / r;
+			var B = pen * r;
+			var extent = A + B || 1;
+			var N = Math.min(80000, Math.max(3000, loops * 2000));
+			var xs = new Float64Array(N + 1), ys = new Float64Array(N + 1), along = new Float64Array(N + 1);
+			for (var j = 0; j <= N; j++) {
+				var t = Math.PI * 2 * loops * j / N;
+				xs[j] = (A * Math.cos(t) + (outside ? -B : B) * Math.cos(k * t)) / extent;
+				ys[j] = (A * Math.sin(t) - B * Math.sin(k * t)) / extent;
+				if (j) along[j] = along[j - 1] + Math.hypot(xs[j] - xs[j - 1], ys[j] - ys[j - 1]);
+			}
+			var length = along[N] || 1e-6;
+			var M = Math.min(40000, Math.max(4096, loops * 1200));
+			var points = new Float32Array(M * 2);
+			for (var m = 0, i = 0; m < M; m++) {
+				var target = length * m / M;
+				while (i < N - 1 && along[i + 1] < target) i++;
+				var span = along[i + 1] - along[i];
+				var f = span > 0 ? (target - along[i]) / span : 0;
+				points[m * 2] = xs[i] + (xs[i + 1] - xs[i]) * f;
+				points[m * 2 + 1] = ys[i] + (ys[i + 1] - ys[i]) * f;
+			}
+			curve.points = points;
+			curve.count = M;
+			curve.length = length;
+		}
+		// Point at a fraction of the way along the curve (any number; it wraps).
+		function along(fraction, out) {
+			var x = (fraction - Math.floor(fraction)) * curve.count;
+			var i = Math.floor(x) % curve.count;
+			var n = (i + 1) % curve.count;
+			var f = x - Math.floor(x);
+			var p = curve.points;
+			out[0] = p[i * 2] + (p[n * 2] - p[i * 2]) * f;
+			out[1] = p[i * 2 + 1] + (p[n * 2 + 1] - p[i * 2 + 1]) * f;
+		}
+
+		// Colour ramps. The ramp runs there and back, so it never jumps where it wraps.
+		function hex(value) {
+			var n = parseInt(value.slice(1), 16);
+			return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+		}
+		var stops = [];
+		function prepareRamp() {
+			stops = (params.ramp === "custom" ? [params.colorA, params.colorB] : RAMPS[params.ramp] || []).map(hex);
+		}
+		function rampColor(u, out) {
+			var f = u - Math.floor(u);
+			if (!stops.length) {
+				// Spectrum: once round the colour wheel.
+				var h = f * 6, c = 0.8, x = c * (1 - Math.abs(h % 2 - 1)), m = 0.2;
+				var rgb = h < 1 ? [c, x, 0] : h < 2 ? [x, c, 0] : h < 3 ? [0, c, x] : h < 4 ? [0, x, c] : h < 5 ? [x, 0, c] : [c, 0, x];
+				out[0] = rgb[0] + m; out[1] = rgb[1] + m; out[2] = rgb[2] + m;
+				return;
+			}
+			var v = (1 - Math.abs(2 * f - 1)) * (stops.length - 1);
+			var i = Math.min(Math.floor(v), stops.length - 2);
+			var t = v - i;
+			for (var c2 = 0; c2 < 3; c2++) out[c2] = stops[i][c2] + (stops[i + 1][c2] - stops[i][c2]) * t;
+		}
+
+		// WebGL2: trails live in half-float buffers so slow fades reach black instead of leaving ghosts.
 		var canvas = document.querySelector("canvas");
-		var g = canvas.getContext("2d");
-		var angle = 0;
+		var gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true, alpha: false });
+		if (!gl) {
+			document.body.insertAdjacentHTML("beforeend", '<div class="missing">This demo needs WebGL2.</div>');
+			throw new Error("WebGL2 unavailable");
+		}
+		var floatTargets = !!gl.getExtension("EXT_color_buffer_float");
+
+		function program(vertex, fragment) {
+			var p = gl.createProgram();
+			[[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].forEach(function(pair){
+				var s = gl.createShader(pair[0]);
+				gl.shaderSource(s, "#version 300 es\nprecision highp float;\n" + pair[1]);
+				gl.compileShader(s);
+				if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+				gl.attachShader(p, s);
+			});
+			gl.linkProgram(p);
+			if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+			return p;
+		}
+		var QUAD = "in vec2 corner; out vec2 uv; void main(){ uv = corner * 0.5 + 0.5; gl_Position = vec4(corner, 0.0, 1.0); }";
+		var fadeProgram = program(QUAD,
+			"in vec2 uv; uniform sampler2D trail; uniform float keep; out vec4 color;" +
+			"void main(){ color = texture(trail, uv) * keep; }");
+		var showProgram = program(QUAD,
+			"in vec2 uv; uniform sampler2D trail; uniform vec3 ground; uniform bool glow; out vec4 color;" +
+			"void main(){ vec4 t = texture(trail, uv);" +
+			" vec3 c = glow ? ground + 1.0 - exp(-t.rgb) : ground * (1.0 - clamp(t.a, 0.0, 1.0)) + t.rgb;" +
+			" color = vec4(c, 1.0); }");
+		var dotProgram = program(
+			"in vec2 position; in vec4 tint; uniform vec2 resolution; uniform float size; out vec4 vTint;" +
+			"void main(){ vec2 c = position / resolution * 2.0 - 1.0; gl_Position = vec4(c.x, -c.y, 0.0, 1.0); gl_PointSize = size; vTint = tint; }",
+			"in vec4 vTint; uniform float size; out vec4 color;" +
+			"void main(){ float d = length(gl_PointCoord - 0.5) * size; float a = clamp(size * 0.5 - d + 0.5, 0.0, 1.0) * vTint.a;" +
+			" color = vec4(vTint.rgb * a, a); }");
+
+		var quad = gl.createBuffer();
+		gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+		var dotBuffer = gl.createBuffer();
+		var dotData = new Float32Array(6 * 4096);
+
+		var targets = [];
+		var width = 0, height = 0, dpr = 1;
+		function makeTargets() {
+			targets.forEach(function(t){ gl.deleteTexture(t.texture); gl.deleteFramebuffer(t.buffer); });
+			targets = [0, 1].map(function(){
+				var texture = gl.createTexture();
+				gl.bindTexture(gl.TEXTURE_2D, texture);
+				gl.texImage2D(gl.TEXTURE_2D, 0, floatTargets ? gl.RGBA16F : gl.RGBA8, width, height, 0, gl.RGBA,
+					floatTargets ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+				gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+				var buffer = gl.createFramebuffer();
+				gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+				gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+				return { texture: texture, buffer: buffer };
+			});
+			clearTrails();
+		}
+		function clearTrails() {
+			targets.forEach(function(t){
+				gl.bindFramebuffer(gl.FRAMEBUFFER, t.buffer);
+				gl.clearColor(0, 0, 0, 0);
+				gl.clear(gl.COLOR_BUFFER_BIT);
+			});
+		}
+		function resize() {
+			dpr = Math.min(2, window.devicePixelRatio || 1);
+			var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+			if (w === width && h === height) return;
+			width = canvas.width = w;
+			height = canvas.height = h;
+			makeTargets();
+		}
+
+		function drawQuad(p) {
+			gl.useProgram(p);
+			gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+			var at = gl.getAttribLocation(p, "corner");
+			gl.enableVertexAttribArray(at);
+			gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			gl.disableVertexAttribArray(at);
+		}
+
+		// Animation
+		var head = 0;         // how far along the curve the first dot is, as a fraction
+		var angle = 0;        // the whole figure's turn, in radians
+		var time = 0;
+		var rampPhase = 0;    // how far Shift has moved the colours
 		var last = performance.now();
-		(function frame(now){
-			var dpr = window.devicePixelRatio || 1;
-			var w = canvas.clientWidth, h = canvas.clientHeight;
-			if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
-			g.setTransform(dpr, 0, 0, dpr, 0, 0);
-			if (!paused) angle += params.spin * (now - last) / 1000;
+		var to = [0, 0], rgb = [0, 0, 0];
+
+		function frame(now) {
+			requestAnimationFrame(frame);
+			var dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
-			var bg = params.background;
-			g.fillStyle = "rgba(" + bg[0] + "," + bg[1] + "," + bg[2] + "," + (params.trails ? 0.15 : 1) + ")";
-			g.fillRect(0, 0, w, h);
-			g.fillStyle = g.strokeStyle = params.color;
-			g.lineWidth = Math.max(1, params.size / 3);
-			// Centre the ring in the space beside the panel when there is room.
+			resize();
+			if (paused) return;
+			time += dt;
+			rampPhase += params.shift * dt;
+			buildCurve();
+			prepareRamp();
+
+			// Where the figure sits: centred beside the panel when there is room, shrunk to fit.
+			var w = width / dpr, h = height / dpr;
 			var panel = gui.element.hidden ? 0 : gui.element.offsetWidth + 20;
 			var cx = w > 720 ? (w - panel) / 2 : w / 2, cy = h / 2;
-			// Shrink the ring on small screens.
-			var fit = Math.min(1, Math.min(w, h) / 480);
-			g.save();
-			g.translate(cx, cy);
-			g.scale(fit, fit);
-			g.translate(-cx, -cy);
-			var count = Math.round(params.count);
+			var room = Math.min(w > 720 ? w - panel : w, h) / 2 - 24;
+			var scale = Math.min(params.size, room);
+			var lengthPx = curve.length * scale;
+
+			var count = Math.max(1, Math.round(params.count));
+			var spacing = params.spread / count;
+			var lastHead = head, lastAngle = angle;
+			head += params.speed * dt / Math.max(1, lengthPx);
+			angle += params.spin * Math.PI / 180 * dt;
+
+			// Stamp each dot along the stretch it covered this frame, so trails are unbroken lines.
+			var stepPx = Math.max(0.6, params.dot * 0.4);
+			var n = 0;
 			for (var i = 0; i < count; i++) {
-				var a = angle + i / count * Math.PI * 2 + Math.sin(params.seed * (i + 1)) * 0.1;
-				var x = cx + Math.cos(a) * params.radius, y = cy + Math.sin(a) * params.radius;
-				g.beginPath();
-				if (params.shape === "circle") g.arc(x, y, params.size, 0, Math.PI * 2), g.fill();
-				else if (params.shape === "square") g.fillRect(x - params.size, y - params.size, params.size * 2, params.size * 2);
-				else g.moveTo(x, y), g.lineTo(cx + Math.cos(a) * (params.radius - params.size * 4), cy + Math.sin(a) * (params.radius - params.size * 4)), g.stroke();
+				var s0 = lastHead + i * spacing, s1 = head + i * spacing;
+				var steps = Math.max(1, Math.min(64, Math.ceil(Math.abs(s1 - s0) * lengthPx / stepPx)));
+				for (var k = 1; k <= steps; k++) {
+					var f = s0 + (s1 - s0) * k / steps;
+					var a = lastAngle + (angle - lastAngle) * k / steps;
+					along(f, to);
+					var cos = Math.cos(a), sin = Math.sin(a);
+					var x = cx + (to[0] * cos - to[1] * sin) * scale;
+					var y = cy + (to[0] * sin + to[1] * cos) * scale;
+					var u = params.by === "dot" ? i / count * params.repeat
+						: params.by === "path" ? f * params.repeat
+						: time * 0.1 * params.repeat;
+					rampColor(u + rampPhase, rgb);
+					if ((n + 1) * 6 > dotData.length) {
+						var grown = new Float32Array(dotData.length * 2);
+						grown.set(dotData);
+						dotData = grown;
+					}
+					var o = n * 6;
+					dotData[o] = x * dpr; dotData[o + 1] = y * dpr;
+					dotData[o + 2] = rgb[0]; dotData[o + 3] = rgb[1]; dotData[o + 4] = rgb[2];
+					dotData[o + 5] = params.intensity;
+					n++;
+				}
 			}
-			g.font = "12px ui-monospace, monospace";
-			g.textAlign = "center";
-			g.fillText(params.label, cx, cy);
-			g.restore();
-			requestAnimationFrame(frame);
-		})(last);
+
+			// Fade the old trail into the other buffer, then stamp the dots on top.
+			var keep = params.fade >= FADE_HOLD ? 1 : Math.pow(0.5, dt / params.fade);
+			var source = targets[0], target = targets[1];
+			gl.bindFramebuffer(gl.FRAMEBUFFER, target.buffer);
+			gl.viewport(0, 0, width, height);
+			gl.disable(gl.BLEND);
+			gl.activeTexture(gl.TEXTURE0);
+			gl.bindTexture(gl.TEXTURE_2D, source.texture);
+			gl.useProgram(fadeProgram);
+			gl.uniform1i(gl.getUniformLocation(fadeProgram, "trail"), 0);
+			gl.uniform1f(gl.getUniformLocation(fadeProgram, "keep"), keep);
+			drawQuad(fadeProgram);
+
+			gl.enable(gl.BLEND);
+			if (params.blend === "glow") gl.blendFunc(gl.ONE, gl.ONE);
+			else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+			gl.useProgram(dotProgram);
+			gl.uniform2f(gl.getUniformLocation(dotProgram, "resolution"), width, height);
+			gl.uniform1f(gl.getUniformLocation(dotProgram, "size"), Math.max(1, params.dot * dpr));
+			gl.bindBuffer(gl.ARRAY_BUFFER, dotBuffer);
+			gl.bufferData(gl.ARRAY_BUFFER, dotData.subarray(0, n * 6), gl.STREAM_DRAW);
+			var position = gl.getAttribLocation(dotProgram, "position");
+			var tint = gl.getAttribLocation(dotProgram, "tint");
+			gl.enableVertexAttribArray(position);
+			gl.enableVertexAttribArray(tint);
+			gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 24, 0);
+			gl.vertexAttribPointer(tint, 4, gl.FLOAT, false, 24, 8);
+			gl.drawArrays(gl.POINTS, 0, n);
+			gl.disableVertexAttribArray(position);
+			gl.disableVertexAttribArray(tint);
+			gl.disable(gl.BLEND);
+
+			// Show the trail over the ground colour.
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.viewport(0, 0, width, height);
+			gl.bindTexture(gl.TEXTURE_2D, target.texture);
+			gl.useProgram(showProgram);
+			gl.uniform1i(gl.getUniformLocation(showProgram, "trail"), 0);
+			gl.uniform3fv(gl.getUniformLocation(showProgram, "ground"), hex(params.ground));
+			gl.uniform1i(gl.getUniformLocation(showProgram, "glow"), params.blend === "glow" ? 1 : 0);
+			drawQuad(showProgram);
+			targets.reverse();
+		}
+
+		function savePng() {
+			canvas.toBlob(function(blob){
+				var link = document.createElement("a");
+				link.href = URL.createObjectURL(blob);
+				link.download = "spirograph.png";
+				link.click();
+				setTimeout(function(){ URL.revokeObjectURL(link.href); }, 1000);
+			});
+		}
+
+		resize();
+		requestAnimationFrame(frame);
 	</script>
 </body>
 </html>

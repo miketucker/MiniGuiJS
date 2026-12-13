@@ -1,0 +1,29 @@
+{
+  "name": "minigui-js",
+  "version": "1.0.0",
+  "description": "A small, dependency-free control panel for creative coding, with LFOs on every slider.",
+  "main": "minigui.js",
+  "types": "minigui.d.ts",
+  "style": "minigui.css",
+  "files": [
+    "minigui.js",
+    "minigui.css",
+    "minigui.d.ts"
+  ],
+  "keywords": [
+    "gui",
+    "controls",
+    "dat.gui",
+    "slider",
+    "lfo",
+    "creative-coding"
+  ],
+  "author": {
+    "name": "Mike Tucker",
+    "url": "http://mike-tucker.com"
+  },
+  "scripts": {
+    "check": "node --check minigui.js",
+    "serve": "python3 -m http.server 8001"
+  }
+}

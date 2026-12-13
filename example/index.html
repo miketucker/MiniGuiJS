@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>MiniGuiJS example</title>
+	<link rel="stylesheet" href="../minigui.css">
+	<style>
+		html, body { margin: 0; height: 100%; background: #0d0e10; }
+		canvas { display: block; width: 100%; height: 100%; }
+	</style>
+</head>
+<body>
+	<canvas></canvas>
+	<script src="../minigui.js"></script>
+	<script>
+		// A ring of dots, every setting on the panel. Open a slider's wave button to give it an LFO.
+		var params = {
+			count: 24, radius: 180, size: 6, spin: 0.2,
+			color: "#7cf0c5", background: [13, 14, 16],
+			shape: "circle", trails: false, label: "MiniGuiJS",
+			seed: 1,
+			shuffle: function(){ params.seed = Math.floor(Math.random() * 1000); }
+		};
+
+		var gui = new MiniGui({ title: "Ring", remember: "minigui-example" });
+		gui.add(params, "count", 3, 120, 1).name("Count");
+		gui.add(params, "radius", 20, 400, 1).name("Radius");
+		gui.add(params, "size", 1, 30, 0.5).name("Size");
+		gui.add(params, "spin", -2, 2, 0.01).name("Spin");
+		gui.add(params, "shape", ["circle", "square", "line"]).name("Shape");
+		var look = gui.addFolder("Look");
+		look.addColor(params, "color").name("Colour");
+		look.addColor(params, "background").name("Ground");
+		look.add(params, "trails").name("Trails");
+		look.add(params, "label").name("Label");
+		var more = gui.addFolder("More", { closed: true });
+		more.add(params, "seed").name("Seed").step(1).listen();
+		more.add(params, "shuffle").name("Shuffle seed");
+		var paused = false;
+		var pause = gui.tool({ icon: "pause", label: "Pause", onClick: function(tool){
+			paused = !paused;
+			gui.lfoPaused = paused;
+			tool.setIcon(paused ? "play" : "pause", paused ? "Play" : "Pause").setPressed(paused);
+		} });
+		gui.action({ label: "Defaults", onClick: function(){ gui.reset(); } });
+		gui.action({ label: "Copy settings", onClick: function(){ navigator.clipboard.writeText(JSON.stringify(gui.save())); } });
+		gui.hint("H", "Press H to hide the panel");
+
+		var canvas = document.querySelector("canvas");
+		var g = canvas.getContext("2d");
+		var angle = 0;
+		var last = performance.now();
+		(function frame(now){
+			var dpr = window.devicePixelRatio || 1;
+			var w = canvas.clientWidth, h = canvas.clientHeight;
+			if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+			g.setTransform(dpr, 0, 0, dpr, 0, 0);
+			if (!paused) angle += params.spin * (now - last) / 1000;
+			last = now;
+			var bg = params.background;
+			g.fillStyle = "rgba(" + bg[0] + "," + bg[1] + "," + bg[2] + "," + (params.trails ? 0.15 : 1) + ")";
+			g.fillRect(0, 0, w, h);
+			g.fillStyle = g.strokeStyle = params.color;
+			g.lineWidth = Math.max(1, params.size / 3);
+			var count = Math.round(params.count);
+			for (var i = 0; i < count; i++) {
+				var a = angle + i / count * Math.PI * 2 + Math.sin(params.seed * (i + 1)) * 0.1;
+				var x = w / 2 + Math.cos(a) * params.radius, y = h / 2 + Math.sin(a) * params.radius;
+				g.beginPath();
+				if (params.shape === "circle") g.arc(x, y, params.size, 0, Math.PI * 2), g.fill();
+				else if (params.shape === "square") g.fillRect(x - params.size, y - params.size, params.size * 2, params.size * 2);
+				else g.moveTo(x, y), g.lineTo(w / 2 + Math.cos(a) * (params.radius - params.size * 4), h / 2 + Math.sin(a) * (params.radius - params.size * 4)), g.stroke();
+			}
+			g.font = "12px ui-monospace, monospace";
+			g.textAlign = "center";
+			g.fillText(params.label, w / 2, h / 2);
+			requestAnimationFrame(frame);
+		})(last);
+	</script>
+</body>
+</html>

@@ -1,7 +1,15 @@
 {
-  "name": "minigui-js",
+  "name": "@miketucker/minigui-js",
   "version": "1.0.0",
   "description": "A small, dependency-free control panel for creative coding, with LFOs on every slider.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/miketucker/MiniGuiJS.git"
+  },
+  "homepage": "https://github.com/miketucker/MiniGuiJS#readme",
+  "bugs": {
+    "url": "https://github.com/miketucker/MiniGuiJS/issues"
+  },
   "main": "minigui.js",
   "types": "minigui.d.ts",
   "style": "minigui.css",
@@ -25,5 +33,8 @@
   "scripts": {
     "check": "node --check minigui.js",
     "serve": "python3 -m http.server 8001"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   }
 }

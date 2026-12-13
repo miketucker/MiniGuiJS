@@ -44,7 +44,30 @@ MiniGuiJS gives a sketch or simulation a quiet, translucent panel of controls. Y
 </script>
 ```
 
-It also loads as a CommonJS module (`const MiniGui = require("minigui-js")`). Open `example/index.html` to see every control at work.
+Open `example/index.html` to see every control at work.
+
+## Install
+
+**From a CDN**, with no install:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/miketucker/MiniGuiJS@v1.0.0/minigui.css">
+<script src="https://cdn.jsdelivr.net/gh/miketucker/MiniGuiJS@v1.0.0/minigui.js"></script>
+```
+
+**With npm, from GitHub Packages.** Tell npm where the `@miketucker` scope lives by adding this line to your project's `.npmrc`. GitHub Packages asks for a token with `read:packages` even for public packages:
+
+```
+@miketucker:registry=https://npm.pkg.github.com
+```
+
+```sh
+npm install @miketucker/minigui-js
+```
+
+**Or straight from the repository**, with no registry setup: `npm install github:miketucker/MiniGuiJS`.
+
+Then `const MiniGui = require("@miketucker/minigui-js")` (or `import MiniGui from ...` with a bundler), and include `minigui.css`.
 
 ### Describing controls by key
 

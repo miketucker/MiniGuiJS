@@ -6,6 +6,8 @@
 
 ![version](https://img.shields.io/badge/version-1.0.0-111) ![size](https://img.shields.io/badge/dependencies-none-111) ![types](https://img.shields.io/badge/types-included-111)
 
+**[Live demo](https://miketucker.github.io/MiniGuiJS/)**
+
 <img src="docs/demo.gif" alt="The MiniGuiJS example: a ring of dots whose radius, size and spin are swung by LFOs, with the bands and dots drawn on each slider" width="800">
 
 </div>
@@ -46,7 +48,7 @@ MiniGuiJS gives a sketch or simulation a quiet, translucent panel of controls. Y
 </script>
 ```
 
-Open `example/index.html` to see every control at work.
+Open `example/index.html`, or the [live demo](https://miketucker.github.io/MiniGuiJS/), to see every control at work.
 
 ## Install
 

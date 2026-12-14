@@ -29,13 +29,13 @@
 		 */
 		var params = {
 			// Spirograph
-			type: "inside", ring: 72, gear: 28, pen: 0.8, size: 280, spin: 4,
+			type: "inside", ring: 60, gear: 36, pen: 0.7, size: 280, spin: 0,
 			// Dots
-			count: 90, spread: 1, dot: 2.5, speed: 160,
+			count: 32, spread: 1, dot: 3, lap: 5,
 			// Colour
-			ramp: "aurora", colorA: "#ff3d6e", colorB: "#3fa7ff", by: "dot", repeat: 1, shift: 0.03,
+			ramp: "spectrum", colorA: "#ff3d6e", colorB: "#3fa7ff", by: "dot", repeat: 1, shift: 0,
 			// Trails
-			fade: 6, intensity: 0.35, blend: "glow", ground: "#07080b"
+			fade: 1.5, intensity: 0.35, blend: "glow", ground: "#07080b"
 		};
 
 		var RAMPS = {
@@ -50,7 +50,7 @@
 		var FADE_HOLD = 20; // at the top of the Fade slider, trails never fade
 
 		// Panel
-		var gui = new MiniGui({ title: "Spirograph", remember: "minigui-spiro", collapsed: window.innerWidth < 600 });
+		var gui = new MiniGui({ title: "Spirograph", remember: "minigui-spiro-2", collapsed: window.innerWidth < 600 });
 		gui.add(params, "type", { Inside: "inside", Outside: "outside" }).name("Gear");
 		gui.add(params, "ring", 12, 144, 1).name("Ring");
 		gui.add(params, "gear", 3, 96, 1).name("Teeth");
@@ -62,7 +62,8 @@
 		dots.add(params, "count", 1, 300, 1).name("Count");
 		dots.add(params, "spread", 0.02, 1, 0.01).name("Spread");
 		dots.add(params, "dot", 0.5, 12, 0.1).name("Size");
-		dots.add(params, "speed", 0, 800, 1).name("Speed");
+		dots.range({ key: "lap", label: "Lap", object: params, property: "lap", min: 1, max: 30, step: 0.1,
+			format: function(v){ return v.toFixed(1) + "s"; } });
 
 		var colour = gui.addFolder("Colour");
 		var rampControl = colour.add(params, "ramp", {
@@ -88,13 +89,12 @@
 		trails.add(params, "blend", { Glow: "glow", Paint: "paint" }).name("Blend");
 		trails.addColor(params, "ground").name("Ground");
 
-		// The demo starts with a few LFOs swinging; Defaults brings them back.
+		// The demo starts with two LFOs swinging, each once per 5 second lap, so the whole
+		// animation repeats every lap. Defaults brings them back.
 		function startLfos() {
 			var lfo = function(key){ return gui.controls.find(function(c){ return c.key === key; }).api.lfo; };
-			Object.assign(lfo("pen"), { shape: "sine", rate: 0.05, depth: 0.25 });
-			Object.assign(lfo("size"), { shape: "triangle", rate: 0.08, depth: 0.12 });
-			Object.assign(lfo("spin"), { shape: "noise", rate: 0.15, depth: 0.5 });
-			Object.assign(lfo("shift"), { shape: "sine", rate: 0.03, depth: 0.2 });
+			Object.assign(lfo("pen"), { shape: "sine", rate: 0.2, depth: 0.1 });
+			Object.assign(lfo("spin"), { shape: "sine", rate: 0.2, depth: 0.3 });
 		}
 		// Visitors who changed something keep their own settings.
 		if (!gui.restored) startLfos();
@@ -118,7 +118,7 @@
 			gui.set("ring", ring);
 			gui.set("gear", 5 + Math.floor(Math.random() * (ring - 8)));
 			gui.set("pen", Math.round((0.3 + Math.random() * 1.1) * 100) / 100);
-			gui.set("count", pick([24, 60, 90, 150, 240]));
+			gui.set("count", pick([16, 24, 32, 48, 64]));
 			gui.set("ramp", pick(["aurora", "sunset", "ocean", "ember", "neon", "spectrum"]));
 			gui.set("by", pick(["dot", "path", "time"]));
 			gui.set("repeat", pick([1, 1, 2, 3]));
@@ -291,7 +291,7 @@
 		}
 
 		// Animation
-		var head = 0;         // how far along the curve the first dot is, as a fraction
+		var head = 0;         // how far along the curve the first dot is, as a fraction (one lap = 1)
 		var angle = 0;        // the whole figure's turn, in radians
 		var time = 0;
 		var rampPhase = 0;    // how far Shift has moved the colours
@@ -320,7 +320,7 @@
 			var count = Math.max(1, Math.round(params.count));
 			var spacing = params.spread / count;
 			var lastHead = head, lastAngle = angle;
-			head += params.speed * dt / Math.max(1, lengthPx);
+			head += dt / params.lap;
 			angle += params.spin * Math.PI / 180 * dt;
 
 			// Stamp each dot along the stretch it covered this frame, so trails are unbroken lines.

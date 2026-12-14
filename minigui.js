@@ -1,5 +1,5 @@
 /*!
- * MiniGuiJS 1.0.0: a small, dependency-free control panel for creative coding.
+ * MiniGuiJS 1.0.1: a small, dependency-free control panel for creative coding.
  *
  * Bind controls straight to an object, like dat.GUI:
  *
@@ -642,7 +642,7 @@
 	}
 
 	MiniGui.icons = ICONS;
-	MiniGui.version = "1.0.0";
+	MiniGui.version = "1.0.1";
 	MiniGui.Color = Color;
 
 	MiniGui.prototype = Object.assign(Object.create(Container), {

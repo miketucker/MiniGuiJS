@@ -4,7 +4,7 @@
 
 **A small, dependency-free control panel for creative coding, with an LFO on every slider.**
 
-![version](https://img.shields.io/badge/version-1.0.0-111) ![size](https://img.shields.io/badge/dependencies-none-111) ![types](https://img.shields.io/badge/types-included-111)
+![version](https://img.shields.io/badge/version-1.0.1-111) ![size](https://img.shields.io/badge/dependencies-none-111) ![types](https://img.shields.io/badge/types-included-111)
 
 **[Live demo](https://miketucker.github.io/MiniGuiJS/)**
 
@@ -56,8 +56,8 @@ Open `example/index.html`, or the [live demo](https://miketucker.github.io/MiniG
 **From a CDN**, with no install:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/miketucker/MiniGuiJS@v1.0.0/minigui.css">
-<script src="https://cdn.jsdelivr.net/gh/miketucker/MiniGuiJS@v1.0.0/minigui.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/miketucker/MiniGuiJS@v1.0.1/minigui.css">
+<script src="https://cdn.jsdelivr.net/gh/miketucker/MiniGuiJS@v1.0.1/minigui.js"></script>
 ```
 
 **With npm, from GitHub Packages.** Tell npm where the `@miketucker` scope lives by adding this line to your project's `.npmrc`. GitHub Packages asks for a token with `read:packages` even for public packages:

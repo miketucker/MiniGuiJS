@@ -56,6 +56,71 @@
 		return Math.max(min, Math.min(max, value));
 	}
 
+	/**
+	 * Lets a value readout be typed into: clicking it (or Enter while it has focus) swaps it for a
+	 * text field holding the current value. Enter hands the text to accept, which commits it and
+	 * returns false if the text is not a usable value; Escape or clicking away puts the readout back
+	 * unchanged.
+	 * @param {HTMLElement} output the readout
+	 * @param {function(): string} current text to start the field with
+	 * @param {function(string): boolean} accept
+	 */
+	function editable(output, current, accept) {
+		output.classList.add("minigui__value--editable");
+		output.tabIndex = 0;
+		output.title = "Click to type a value";
+		var field = null;
+		function close() {
+			if (!field) return;
+			var f = field;
+			field = null;
+			f.remove();
+			output.hidden = false;
+		}
+		function open(event) {
+			if (event) {
+				// The readout sits in a label: keep the click from reaching the label's slider.
+				event.preventDefault();
+				event.stopPropagation();
+			}
+			if (field || output.closest(".minigui__row--disabled")) return;
+			field = element("input", "minigui__number minigui__edit");
+			field.type = "text";
+			field.inputMode = "decimal";
+			field.value = current();
+			field.setAttribute("aria-label", "Value");
+			field.addEventListener("keydown", function(e){
+				e.stopPropagation();
+				if (e.key === "Enter") {
+					e.preventDefault();
+					if (accept(field.value.trim())) {
+						close();
+						output.focus();
+					} else {
+						field.classList.add("minigui__edit--invalid");
+						field.select();
+					}
+				} else if (e.key === "Escape") {
+					e.preventDefault();
+					close();
+					output.focus();
+				} else {
+					field.classList.remove("minigui__edit--invalid");
+				}
+			});
+			field.addEventListener("blur", close);
+			field.addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); });
+			output.hidden = true;
+			output.parentNode.insertBefore(field, output.nextSibling);
+			field.focus();
+			field.select();
+		}
+		output.addEventListener("click", open);
+		output.addEventListener("keydown", function(e){
+			if (e.key === "Enter" || e.key === " ") open(e);
+		});
+	}
+
 	function typing(target) {
 		return /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "range" || target.isContentEditable;
 	}
@@ -205,6 +270,20 @@
 			control.show(control.value());
 			input.addEventListener("input", function(){ root.commit(control, Number(input.value)); });
 			input.addEventListener("change", function(){ root.finish(control); });
+			// Click the readout to type a value: kept within min and max and snapped to the step.
+			editable(output, function(){
+				var places = spec.step == null ? 3 : decimals(spec.step);
+				return String(Number(Number(control.value()).toFixed(places)));
+			}, function(text){
+				var value = spec.off && /^off$/i.test(text) ? spec.min : parseFloat(text);
+				if (!Number.isFinite(value)) return false;
+				value = clamp(value, spec.min, spec.max);
+				if (spec.step) value = Number((spec.min + Math.round((value - spec.min) / spec.step) * spec.step).toFixed(decimals(spec.step)));
+				root.commit(control, value);
+				root.finish(control);
+				control.show(control.value());
+				return true;
+			});
 
 			if (spec.lfo === false) row.classList.add("minigui__row--plain");
 			else root.addLfo(control, slot);
@@ -433,6 +512,16 @@
 			control.show(control.value());
 			input.addEventListener("input", function(){ root.commit(control, input.value); });
 			input.addEventListener("change", function(){ root.finish(control); });
+			// Click the hex readout to type a colour.
+			editable(output, function(){ return Color.toHex(control.value()); }, function(text){
+				var hex = text.charAt(0) === "#" ? text : "#" + text;
+				if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return false;
+				if (hex.length === 4) hex = "#" + hex.charAt(1) + hex.charAt(1) + hex.charAt(2) + hex.charAt(2) + hex.charAt(3) + hex.charAt(3);
+				root.commit(control, hex.toLowerCase());
+				root.finish(control);
+				control.show(control.value());
+				return true;
+			});
 			this.content.appendChild(row);
 			this.place(control);
 			return control.api;

@@ -18,6 +18,7 @@ MiniGuiJS gives a sketch or simulation a quiet, translucent panel of controls. Y
 
 - **dat.GUI-style binding:** `gui.add(object, "property", min, max, step)` picks the right control from the value.
 - **Controls:** sliders, number boxes (type, arrow keys, or drag the label), switches, choices (buttons, or a drop-down when there are many), text fields, colour pickers and buttons.
+- **Type a value:** click any slider's or colour's readout to type an exact value; Enter commits it (kept within the slider's range and step), Escape or clicking away cancels.
 - **LFOs:** every slider has an optional LFO with Sine, Triangle, Saw, Square and smooth-random waves, a rate of 0.02–4 Hz and a depth. A band on the track shows the range it sweeps, and a dot shows the value now.
 - **Folders** that open and close, and flat group headings.
 - **Chainable controllers:** `.name()`, `.min()`, `.max()`, `.step()`, `.onChange()`, `.onFinishChange()`, `.listen()`, `.updateDisplay()`, `.disable()`, `.remove()`.

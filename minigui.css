@@ -134,6 +134,10 @@
 .minigui__row:hover > .minigui__label, .minigui__row:focus-within > .minigui__label { color: var(--ink); }
 .minigui__label--scrub { cursor: ew-resize; touch-action: none; }
 .minigui__value { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.minigui__value--editable { cursor: text; outline: none; border-bottom: 1px solid transparent; transition: border-color .15s; }
+.minigui__value--editable:hover, .minigui__value--editable:focus-visible { border-bottom-color: var(--hairline); }
+.minigui__edit { min-width: 0; padding: 0 0 1px; }
+.minigui__edit--invalid { border-bottom-color: #e5484d !important; }
 
 /* Choices */
 .minigui__options { display: flex; flex-wrap: wrap; gap: 4px 12px; }
